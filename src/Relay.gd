@@ -278,10 +278,12 @@ func _send_state_to_client(client_id: int) -> void:
 
 var received_files := 0
 var expected_files := 0
+var modified_files_during_sync: Array[String] = []
 
 func _on_state_begin(file_count: int, state_version: Dictionary) -> void:
 	expected_files = file_count
 	received_files = 0
+	modified_files_during_sync.clear()
 	
 	state.workspace.vector_clock.from_dict(state_version)
 	
@@ -290,6 +292,7 @@ func _on_state_begin(file_count: int, state_version: Dictionary) -> void:
 func _on_state_file(path: String, content: PackedByteArray) -> void:
 	state.write_file(path, content)
 	received_files += 1
+	modified_files_during_sync.append(path)
 	
 	ui.update_sync_progress(received_files, expected_files)
 
@@ -302,6 +305,14 @@ func _on_state_complete(final_clock: Dictionary) -> void:
 	
 	file_sync.suppress(false)
 	state.refresh_hashes()
+	
+	for path in modified_files_during_sync:
+		if path.get_extension() == "tscn":
+			var scene := EditorInterface.get_edited_scene_root()
+			if scene and scene.scene_file_path == path:
+				EditorInterface.reload_scene_from_path(path)
+	
+	sync.clear_queue()
 	
 	var ready_msg := Protocol.sync_ready(state.get_vector_clock().to_dict())
 	network.send_to(1, ready_msg)
@@ -403,6 +414,8 @@ func _accept_user(user_id: int, username: String, ip_address: String, color: Arr
 	var c := [1.0, 1.0, 1.0]
 	if color.size() >= 3:
 		c = color
+	
+	EditorInterface.save_all_scenes()
 	
 	var participant := presence.add_participant({
 		"id": user_id,
