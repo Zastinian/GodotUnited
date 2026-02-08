@@ -150,6 +150,9 @@ func _process_queued_operations() -> void:
 	
 	operation_queue.clear()
 
+func clear_queue() -> void:
+	operation_queue.clear()
+
 func _compare_operations(a: Operation, b: Operation) -> bool:
 	var comparison := a.timestamp.compare(b.timestamp)
 	if comparison != 0:
